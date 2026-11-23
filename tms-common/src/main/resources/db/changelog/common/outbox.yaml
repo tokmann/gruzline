@@ -1,0 +1,30 @@
+# Служебные таблицы общей библиотеки tms-common: Transactional Outbox и идемпотентный приём событий.
+# Подключаются в db.changelog-master.yaml каждого сервиса.
+databaseChangeLog:
+  - changeSet:
+      id: common-001-outbox
+      author: tms
+      changes:
+        - createTable:
+            tableName: outbox
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true } }
+              - column: { name: aggregate_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: event_type, type: varchar(60), constraints: { nullable: false } }
+              - column: { name: payload, type: jsonb, constraints: { nullable: false } }
+              - column: { name: created_at, type: timestamptz, defaultValueComputed: now(), constraints: { nullable: false } }
+              - column: { name: processed_at, type: timestamptz }
+              - column: { name: next_attempt_at, type: timestamptz }
+              - column: { name: attempts, type: int, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: last_error, type: varchar(500) }
+        - sql:
+            sql: CREATE INDEX ix_outbox_pending ON outbox (created_at) WHERE processed_at IS NULL;
+  - changeSet:
+      id: common-002-processed-events
+      author: tms
+      changes:
+        - createTable:
+            tableName: processed_events
+            columns:
+              - column: { name: event_id, type: uuid, constraints: { primaryKey: true } }
+              - column: { name: processed_at, type: timestamptz, constraints: { nullable: false } }

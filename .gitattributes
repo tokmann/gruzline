@@ -1,0 +1,5 @@
+# Единые окончания строк: LF для исходников и сценариев, CRLF для командных файлов Windows
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.png binary
+*.jpg binary
