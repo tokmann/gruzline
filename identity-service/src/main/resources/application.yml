@@ -1,0 +1,46 @@
+server:
+  port: ${PORT:8081}
+spring:
+  application:
+    name: identity-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/identity_db
+    username: ${DB_USER:identity_svc}
+    password: ${DB_PASSWORD:identity_pwd}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+tms:
+  gateway-secret: ${GATEWAY_SECRET:dev-gateway-secret}
+  internal-token: ${INTERNAL_TOKEN:dev-internal-token}
+  events:
+    relay-enabled: false        # Identity Service событий не публикует
+  jwt:
+    ttl: 8h
+    private-jwk: ${TMS_JWT_PRIVATE_JWK:}
+    key-file: ${TMS_JWT_KEY_FILE:${user.home}/.tms/jwt-rsa.json}
+  admin:
+    email: admin@demo.ru
+    password: ${ADMIN_PASSWORD:Demo1234!}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+logging:
+  pattern:
+    level: "%5p [%X{traceId:-}]"

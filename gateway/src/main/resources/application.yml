@@ -1,0 +1,97 @@
+server:
+  port: ${PORT:8080}
+spring:
+  application:
+    name: gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  codec:
+    max-in-memory-size: 8MB
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 2000
+            response-timeout: 15s
+          # фильтры для всех маршрутов: ограничение частоты запросов (маркерная корзина, счётчики в Redis)
+          default-filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: ${RATE_LIMIT_PER_SECOND:20}
+                redis-rate-limiter.burstCapacity: ${RATE_LIMIT_BURST:40}
+                key-resolver: "#{@userOrIpKeyResolver}"
+            - name: RequestSize
+              args:
+                maxSize: 6MB
+          routes:
+            - id: identity
+              uri: ${IDENTITY_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/auth/**,/api/users/**,/api/vehicles/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: identity, fallbackUri: "forward:/fallback/identity" }
+            - id: document
+              uri: ${DOCUMENT_URL:http://localhost:8084}
+              order: -1          # более специфичный путь /api/trips/{id}/documents — раньше маршрута trip
+              predicates:
+                - Path=/api/trips/*/documents/**,/api/documents/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: document, fallbackUri: "forward:/fallback/document" }
+            - id: order
+              uri: ${ORDER_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/orders/**,/api/offers/**,/api/market/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: order, fallbackUri: "forward:/fallback/order" }
+                - name: Retry
+                  args: { retries: 1, methods: GET, series: SERVER_ERROR, exceptions: java.io.IOException }
+            - id: trip
+              uri: ${TRIP_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/trips/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: trip, fallbackUri: "forward:/fallback/trip" }
+                - name: Retry
+                  args: { retries: 1, methods: GET, series: SERVER_ERROR, exceptions: java.io.IOException }
+            - id: notification
+              uri: ${NOTIFICATION_URL:http://localhost:8085}
+              predicates:
+                - Path=/api/notifications/**
+              filters:
+                - name: CircuitBreaker
+                  args: { name: notification, fallbackUri: "forward:/fallback/notification" }
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 15s
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 15s
+tms:
+  gateway-secret: ${GATEWAY_SECRET:dev-gateway-secret}
+  jwks-uri: ${IDENTITY_URL:http://localhost:8081}/.well-known/jwks.json
+  services:
+    order: ${ORDER_URL:http://localhost:8082}
+    trip: ${TRIP_URL:http://localhost:8083}
+    document: ${DOCUMENT_URL:http://localhost:8084}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true

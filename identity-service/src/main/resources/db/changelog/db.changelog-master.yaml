@@ -1,0 +1,63 @@
+databaseChangeLog:
+  - include:
+      file: db/changelog/common/outbox.yaml
+  - changeSet:
+      id: identity-001-companies
+      author: tms
+      changes:
+        - createTable:
+            tableName: companies
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true } }
+              - column: { name: name, type: varchar(200), constraints: { nullable: false } }
+              - column: { name: inn, type: varchar(12), constraints: { nullable: false, unique: true, uniqueConstraintName: uq_companies_inn } }
+              - column: { name: type, type: varchar(10), constraints: { nullable: false } }
+              - column: { name: address, type: varchar(300) }
+              - column: { name: created_at, type: timestamptz, defaultValueComputed: now(), constraints: { nullable: false } }
+        - sql:
+            sql: ALTER TABLE companies ADD CONSTRAINT chk_companies_type CHECK (type IN ('SHIPPER', 'CARRIER'));
+  - changeSet:
+      id: identity-002-users
+      author: tms
+      changes:
+        - createTable:
+            tableName: users
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true } }
+              - column:
+                  name: company_id
+                  type: uuid
+                  constraints: { foreignKeyName: fk_users_company, references: companies(id) }
+              - column: { name: email, type: varchar(254), constraints: { nullable: false, unique: true, uniqueConstraintName: uq_users_email } }
+              - column: { name: password_hash, type: varchar(100), constraints: { nullable: false } }
+              - column: { name: full_name, type: varchar(200), constraints: { nullable: false } }
+              - column: { name: phone, type: varchar(20) }
+              - column: { name: role, type: varchar(12), constraints: { nullable: false } }
+              - column: { name: is_active, type: boolean, defaultValueBoolean: true, constraints: { nullable: false } }
+              - column: { name: created_at, type: timestamptz, defaultValueComputed: now(), constraints: { nullable: false } }
+        - sql:
+            sql: >
+              ALTER TABLE users ADD CONSTRAINT chk_users_role CHECK (role IN ('SHIPPER', 'CARRIER', 'DISPATCHER', 'ADMIN'));
+              CREATE INDEX ix_users_company ON users (company_id);
+  - changeSet:
+      id: identity-003-vehicles
+      author: tms
+      changes:
+        - createTable:
+            tableName: vehicles
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true } }
+              - column:
+                  name: company_id
+                  type: uuid
+                  constraints: { nullable: false, foreignKeyName: fk_vehicles_company, references: companies(id) }
+              - column: { name: plate_number, type: varchar(12), constraints: { nullable: false, unique: true, uniqueConstraintName: uq_vehicles_plate } }
+              - column: { name: model, type: varchar(100), constraints: { nullable: false } }
+              - column: { name: body_type, type: varchar(20), constraints: { nullable: false } }
+              - column: { name: capacity_kg, type: int, constraints: { nullable: false } }
+              - column: { name: volume_m3, type: "numeric(6,1)", constraints: { nullable: false } }
+              - column: { name: is_active, type: boolean, defaultValueBoolean: true, constraints: { nullable: false } }
+        - sql:
+            sql: >
+              ALTER TABLE vehicles ADD CONSTRAINT chk_vehicles_capacity CHECK (capacity_kg > 0 AND volume_m3 > 0);
+              CREATE INDEX ix_vehicles_company ON vehicles (company_id);
