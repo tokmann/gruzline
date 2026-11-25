@@ -1,0 +1,71 @@
+server:
+  port: ${PORT:8082}
+spring:
+  application:
+    name: order-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/order_db
+    username: ${DB_USER:order_svc}
+    password: ${DB_PASSWORD:order_pwd}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  cache:
+    type: redis
+    redis:
+      time-to-live: 30s
+      key-prefix: "order:"
+  cloud:
+    openfeign:
+      circuitbreaker:
+        enabled: true
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 5000
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 15s
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 6s
+tms:
+  gateway-secret: ${GATEWAY_SECRET:dev-gateway-secret}
+  internal-token: ${INTERNAL_TOKEN:dev-internal-token}
+  services:
+    identity: ${IDENTITY_URL:http://localhost:8081}
+    trip: ${TRIP_URL:http://localhost:8083}
+    document: ${DOCUMENT_URL:http://localhost:8084}
+  events:
+    subscribers:
+      all:
+        - ${NOTIFICATION_URL:http://localhost:8085}
+  saga:
+    stuck-after: PT2M
+    recovery-interval-ms: 60000
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+logging:
+  pattern:
+    level: "%5p [%X{traceId:-}]"

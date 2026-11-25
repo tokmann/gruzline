@@ -1,0 +1,114 @@
+databaseChangeLog:
+  - include:
+      file: db/changelog/common/outbox.yaml
+  - changeSet:
+      id: order-001-extensions
+      author: tms
+      comment: earthdistance — поиск заявок в радиусе от перевозчика
+      changes:
+        - sql:
+            sql: >
+              CREATE EXTENSION IF NOT EXISTS cube;
+              CREATE EXTENSION IF NOT EXISTS earthdistance;
+  - changeSet:
+      id: order-002-create-orders
+      author: tms
+      changes:
+        - sql:
+            sql: CREATE SEQUENCE order_number_seq START 1;
+        - createTable:
+            tableName: orders
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true } }
+              - column: { name: number, type: varchar(20), constraints: { nullable: false, unique: true, uniqueConstraintName: uq_orders_number } }
+              - column: { name: shipper_company_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: shipper_company_name, type: varchar(200), constraints: { nullable: false } }
+              - column: { name: created_by, type: uuid, constraints: { nullable: false } }
+              - column: { name: status, type: varchar(20), constraints: { nullable: false } }
+              - column: { name: loading_date, type: timestamptz, constraints: { nullable: false } }
+              - column: { name: delivery_date, type: timestamptz, constraints: { nullable: false } }
+              - column: { name: price_amount, type: "numeric(12,2)", constraints: { nullable: false } }
+              - column: { name: currency, type: char(3), defaultValue: RUB, constraints: { nullable: false } }
+              - column: { name: comment, type: varchar(1000) }
+              - column: { name: accepted_offer_id, type: uuid }
+              - column: { name: trip_id, type: uuid }          # ссылка на trip_db, без FK
+              - column: { name: cancel_reason, type: varchar(500) }
+              - column: { name: version, type: bigint, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: created_at, type: timestamptz, defaultValueComputed: now(), constraints: { nullable: false } }
+              - column: { name: updated_at, type: timestamptz, defaultValueComputed: now(), constraints: { nullable: false } }
+        - sql:
+            sql: >
+              ALTER TABLE orders ADD CONSTRAINT chk_orders_dates CHECK (delivery_date >= loading_date);
+              ALTER TABLE orders ADD CONSTRAINT chk_orders_price CHECK (price_amount >= 0);
+              ALTER TABLE orders ADD CONSTRAINT chk_orders_status CHECK (status IN
+                ('DRAFT', 'PUBLISHED', 'CARRIER_PENDING', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'));
+              CREATE INDEX ix_orders_status_loading ON orders (status, loading_date);
+              CREATE INDEX ix_orders_shipper ON orders (shipper_company_id, created_at DESC);
+  - changeSet:
+      id: order-003-cargo-route
+      author: tms
+      changes:
+        - createTable:
+            tableName: cargo_items
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true } }
+              - column:
+                  name: order_id
+                  type: uuid
+                  constraints: { nullable: false, foreignKeyName: fk_cargo_order, references: orders(id), deleteCascade: true }
+              - column: { name: name, type: varchar(200), constraints: { nullable: false } }
+              - column: { name: cargo_type, type: varchar(20), constraints: { nullable: false } }
+              - column: { name: weight_kg, type: "numeric(10,1)", constraints: { nullable: false } }
+              - column: { name: volume_m3, type: "numeric(6,1)" }
+              - column: { name: packaging, type: varchar(60) }
+        - createTable:
+            tableName: route_points
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true } }
+              - column:
+                  name: order_id
+                  type: uuid
+                  constraints: { nullable: false, foreignKeyName: fk_route_order, references: orders(id), deleteCascade: true }
+              - column: { name: seq, type: smallint, constraints: { nullable: false } }
+              - column: { name: type, type: varchar(10), constraints: { nullable: false } }
+              - column: { name: city, type: varchar(100), constraints: { nullable: false } }
+              - column: { name: address, type: varchar(300) }
+              - column: { name: lat, type: double precision }
+              - column: { name: lon, type: double precision }
+              - column: { name: planned_at, type: timestamptz, constraints: { nullable: false } }
+        - sql:
+            sql: >
+              ALTER TABLE cargo_items ADD CONSTRAINT chk_cargo_weight CHECK (weight_kg > 0);
+              CREATE INDEX ix_cargo_order ON cargo_items (order_id);
+              ALTER TABLE route_points ADD CONSTRAINT uq_route_seq UNIQUE (order_id, seq);
+              ALTER TABLE route_points ADD CONSTRAINT chk_route_type CHECK (type IN ('LOADING', 'UNLOADING'));
+              CREATE INDEX ix_route_geo ON route_points USING gist (ll_to_earth(lat, lon));
+  - changeSet:
+      id: order-004-offers
+      author: tms
+      changes:
+        - createTable:
+            tableName: offers
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true } }
+              - column:
+                  name: order_id
+                  type: uuid
+                  constraints: { nullable: false, foreignKeyName: fk_offers_order, references: orders(id) }
+              - column: { name: carrier_company_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: carrier_company_name, type: varchar(200), constraints: { nullable: false } }
+              - column: { name: vehicle_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: vehicle_plate, type: varchar(12), constraints: { nullable: false } }
+              - column: { name: vehicle_model, type: varchar(100), constraints: { nullable: false } }
+              - column: { name: proposed_price, type: "numeric(12,2)", constraints: { nullable: false } }
+              - column: { name: comment, type: varchar(1000) }
+              - column: { name: status, type: varchar(10), constraints: { nullable: false } }
+              - column: { name: created_by, type: uuid, constraints: { nullable: false } }
+              - column: { name: created_at, type: timestamptz, defaultValueComputed: now(), constraints: { nullable: false } }
+        - sql:
+            sql: >
+              ALTER TABLE offers ADD CONSTRAINT chk_offers_status CHECK (status IN ('PENDING', 'ACCEPTED', 'REJECTED'));
+              CREATE INDEX ix_offers_order ON offers (order_id);
+              CREATE INDEX ix_offers_carrier ON offers (carrier_company_id, created_at DESC);
+              CREATE UNIQUE INDEX ux_offers_accepted ON offers (order_id) WHERE status = 'ACCEPTED';
+              CREATE UNIQUE INDEX ux_offers_pending_carrier ON offers (order_id, carrier_company_id) WHERE status = 'PENDING';
