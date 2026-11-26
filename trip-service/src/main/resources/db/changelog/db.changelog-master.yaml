@@ -1,0 +1,76 @@
+databaseChangeLog:
+  - include:
+      file: db/changelog/common/outbox.yaml
+  - changeSet:
+      id: trip-001-trips
+      author: tms
+      changes:
+        - createTable:
+            tableName: trips
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true } }
+              - column: { name: order_id, type: uuid, constraints: { nullable: false } }       # ссылка на order_db, без FK
+              - column: { name: offer_id, type: uuid, constraints: { nullable: false, unique: true, uniqueConstraintName: uq_trips_offer } }
+              - column: { name: order_number, type: varchar(20), constraints: { nullable: false } }
+              - column: { name: shipper_company_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: shipper_company_name, type: varchar(200), constraints: { nullable: false } }
+              - column: { name: carrier_company_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: carrier_company_name, type: varchar(200), constraints: { nullable: false } }
+              - column: { name: vehicle_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: vehicle_plate, type: varchar(12), constraints: { nullable: false } }
+              - column: { name: vehicle_model, type: varchar(100), constraints: { nullable: false } }
+              - column: { name: from_city, type: varchar(100), constraints: { nullable: false } }
+              - column: { name: to_city, type: varchar(100), constraints: { nullable: false } }
+              - column: { name: cargo_summary, type: varchar(500) }
+              - column: { name: price, type: "numeric(12,2)", constraints: { nullable: false } }
+              - column: { name: status, type: varchar(12), constraints: { nullable: false } }
+              - column: { name: waybill_signed, type: boolean, defaultValueBoolean: false, constraints: { nullable: false } }
+              - column: { name: planned_start, type: timestamptz, constraints: { nullable: false } }
+              - column: { name: planned_end, type: timestamptz, constraints: { nullable: false } }
+              - column: { name: version, type: bigint, defaultValueNumeric: 0, constraints: { nullable: false } }
+              - column: { name: created_at, type: timestamptz, defaultValueComputed: now(), constraints: { nullable: false } }
+              - column: { name: updated_at, type: timestamptz, defaultValueComputed: now(), constraints: { nullable: false } }
+        - sql:
+            sql: >
+              ALTER TABLE trips ADD CONSTRAINT chk_trips_status CHECK (status IN
+                ('PLANNED', 'LOADING', 'IN_TRANSIT', 'DELAYED', 'UNLOADING', 'DELIVERED', 'CLOSED', 'CANCELLED'));
+              CREATE UNIQUE INDEX ux_trips_active_vehicle ON trips (vehicle_id)
+                WHERE status IN ('PLANNED', 'LOADING', 'IN_TRANSIT', 'DELAYED', 'UNLOADING');
+              CREATE UNIQUE INDEX ux_trips_active_order ON trips (order_id) WHERE status <> 'CANCELLED';
+              CREATE INDEX ix_trips_carrier ON trips (carrier_company_id, planned_start DESC);
+              CREATE INDEX ix_trips_shipper ON trips (shipper_company_id, planned_start DESC);
+  - changeSet:
+      id: trip-002-history-checkpoints
+      author: tms
+      changes:
+        - createTable:
+            tableName: trip_status_history
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, generationType: BY DEFAULT, constraints: { primaryKey: true } }
+              - column:
+                  name: trip_id
+                  type: uuid
+                  constraints: { nullable: false, foreignKeyName: fk_history_trip, references: trips(id), deleteCascade: true }
+              - column: { name: from_status, type: varchar(12) }
+              - column: { name: to_status, type: varchar(12), constraints: { nullable: false } }
+              - column: { name: actor_user_id, type: uuid }
+              - column: { name: actor_name, type: varchar(200) }
+              - column: { name: comment, type: varchar(500) }
+              - column: { name: changed_at, type: timestamptz, defaultValueComputed: now(), constraints: { nullable: false } }
+        - createTable:
+            tableName: checkpoints
+            columns:
+              - column: { name: id, type: bigint, autoIncrement: true, generationType: BY DEFAULT, constraints: { primaryKey: true } }
+              - column:
+                  name: trip_id
+                  type: uuid
+                  constraints: { nullable: false, foreignKeyName: fk_checkpoints_trip, references: trips(id), deleteCascade: true }
+              - column: { name: recorded_at, type: timestamptz, defaultValueComputed: now(), constraints: { nullable: false } }
+              - column: { name: lat, type: double precision, constraints: { nullable: false } }
+              - column: { name: lon, type: double precision, constraints: { nullable: false } }
+              - column: { name: note, type: varchar(300) }
+        - sql:
+            sql: >
+              CREATE INDEX ix_history_trip ON trip_status_history (trip_id, changed_at DESC);
+              CREATE INDEX ix_checkpoints_trip ON checkpoints (trip_id, recorded_at);
+              CREATE INDEX brin_checkpoints_recorded ON checkpoints USING brin (recorded_at);
