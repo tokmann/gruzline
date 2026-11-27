@@ -1,0 +1,50 @@
+databaseChangeLog:
+  - include:
+      file: db/changelog/common/outbox.yaml
+  - changeSet:
+      id: document-001-files
+      author: tms
+      changes:
+        - createTable:
+            tableName: document_files
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true } }
+              - column: { name: file_name, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: content_type, type: varchar(100), constraints: { nullable: false } }
+              - column: { name: size_bytes, type: bigint, constraints: { nullable: false } }
+              - column: { name: sha256, type: varchar(64), constraints: { nullable: false } }
+              - column: { name: content, type: bytea, constraints: { nullable: false } }
+              - column: { name: uploaded_at, type: timestamptz, defaultValueComputed: now(), constraints: { nullable: false } }
+        - sql:
+            sql: ALTER TABLE document_files ADD CONSTRAINT chk_files_size CHECK (size_bytes <= 5 * 1024 * 1024);
+  - changeSet:
+      id: document-002-documents
+      author: tms
+      changes:
+        - createTable:
+            tableName: documents
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true } }
+              - column: { name: trip_id, type: uuid, constraints: { nullable: false } }       # ссылка на trip_db, без FK
+              - column: { name: offer_id, type: uuid }
+              - column: { name: shipper_company_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: carrier_company_id, type: uuid, constraints: { nullable: false } }
+              - column: { name: type, type: varchar(10), constraints: { nullable: false } }
+              - column: { name: number, type: varchar(30) }
+              - column: { name: status, type: varchar(10), constraints: { nullable: false } }
+              - column:
+                  name: file_id
+                  type: uuid
+                  constraints: { foreignKeyName: fk_documents_file, references: document_files(id) }
+              - column: { name: uploaded_by, type: uuid }
+              - column: { name: signed_by, type: uuid }
+              - column: { name: signed_by_name, type: varchar(200) }
+              - column: { name: signed_at, type: timestamptz }
+              - column: { name: created_at, type: timestamptz, defaultValueComputed: now(), constraints: { nullable: false } }
+        - sql:
+            sql: >
+              ALTER TABLE documents ADD CONSTRAINT chk_documents_type CHECK (type IN ('WAYBILL', 'ACT', 'PHOTO', 'OTHER'));
+              ALTER TABLE documents ADD CONSTRAINT chk_documents_status CHECK (status IN ('DRAFT', 'UPLOADED', 'SIGNED'));
+              CREATE INDEX ix_documents_trip ON documents (trip_id);
+              CREATE UNIQUE INDEX ux_documents_waybill ON documents (trip_id) WHERE type = 'WAYBILL';
+              CREATE UNIQUE INDEX ux_documents_offer ON documents (offer_id) WHERE offer_id IS NOT NULL;

@@ -1,0 +1,42 @@
+server:
+  port: ${PORT:8084}
+spring:
+  application:
+    name: document-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/document_db
+    username: ${DB_USER:document_svc}
+    password: ${DB_PASSWORD:document_pwd}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+tms:
+  gateway-secret: ${GATEWAY_SECRET:dev-gateway-secret}
+  internal-token: ${INTERNAL_TOKEN:dev-internal-token}
+  demo:
+    fail-waybill-creation: ${FAIL_WAYBILL_CREATION:false}
+  events:
+    subscribers:
+      DocumentSigned:
+        - ${TRIP_URL:http://localhost:8083}
+      all:
+        - ${NOTIFICATION_URL:http://localhost:8085}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+logging:
+  pattern:
+    level: "%5p [%X{traceId:-}]"

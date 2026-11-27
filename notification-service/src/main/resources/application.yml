@@ -1,0 +1,43 @@
+server:
+  port: ${PORT:8085}
+spring:
+  application:
+    name: notification-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/notification_db
+    username: ${DB_USER:notification_svc}
+    password: ${DB_PASSWORD:notification_pwd}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  # SMTP включается заданием SMTP_HOST; без него письма только журналируются
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASSWORD:}
+tms:
+  gateway-secret: ${GATEWAY_SECRET:dev-gateway-secret}
+  internal-token: ${INTERNAL_TOKEN:dev-internal-token}
+  services:
+    identity: ${IDENTITY_URL:http://localhost:8081}
+  events:
+    relay-enabled: false        # Notification Service событий не публикует
+management:
+  health:
+    mail:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+logging:
+  pattern:
+    level: "%5p [%X{traceId:-}]"
