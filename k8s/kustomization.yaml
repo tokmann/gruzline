@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: gruzline
+resources:
+  - namespace.yaml
+  - config.yaml
+  - postgres.yaml
+  - redis.yaml
+  - identity-service.yaml
+  - order-service.yaml
+  - trip-service.yaml
+  - document-service.yaml
+  - notification-service.yaml
+  - gateway.yaml
+  - web.yaml

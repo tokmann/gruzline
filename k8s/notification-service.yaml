@@ -1,0 +1,56 @@
+# notification-service – микросервис Spring Boot
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service
+  namespace: gruzline
+spec:
+  selector: { app: notification-service }
+  ports:
+    - port: 8085
+      targetPort: 8085
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+  namespace: gruzline
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: notification-service }
+  template:
+    metadata:
+      labels: { app: notification-service }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: notification-service
+          image: gruzline/notification-service:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8085
+          envFrom:
+            - configMapRef: { name: tms-config }
+          env:
+            - name: GATEWAY_SECRET
+              valueFrom: { secretKeyRef: { name: tms-secrets, key: GATEWAY_SECRET } }
+            - name: INTERNAL_TOKEN
+              valueFrom: { secretKeyRef: { name: tms-secrets, key: INTERNAL_TOKEN } }
+            - name: DB_USER
+              value: notification_svc
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: tms-secrets, key: NOTIFICATION_DB_PASSWORD } }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8085 }
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8085 }
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8085 }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 384Mi }
+            limits: { memory: 640Mi }

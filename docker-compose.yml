@@ -1,0 +1,46 @@
+# Инфраструктура для локального запуска прототипа:
+#   PostgreSQL 18 — пять баз данных (по одной на сервис),
+#   Redis 8       — ограничение частоты запросов, отзыв токенов, кэш биржи,
+#   web (nginx)   — клиент на HTML/CSS/JS, запросы /api/** проксируются в API Gateway (порт 8080 на компьютере).
+# Микросервисы запускаются из IntelliJ IDEA (конфигурация «Все сервисы»).
+services:
+  postgres:
+    image: postgres:18
+    container_name: tms-postgres
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:8
+    container_name: tms-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+
+  web:
+    image: nginx:1.29-alpine
+    container_name: tms-web
+    ports:
+      - "3000:80"
+    environment:
+      GATEWAY_URL: http://host.docker.internal:8080
+    volumes:
+      - ./web:/usr/share/nginx/html:ro
+      - ./infra/web/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  pgdata:
+  redisdata:

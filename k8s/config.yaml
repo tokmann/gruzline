@@ -1,0 +1,35 @@
+# Общие параметры сервисов: адреса баз данных, Redis и соседних сервисов внутри кластера
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tms-config
+  namespace: gruzline
+data:
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  IDENTITY_URL: http://identity-service:8081
+  ORDER_URL: http://order-service:8082
+  TRIP_URL: http://trip-service:8083
+  DOCUMENT_URL: http://document-service:8084
+  NOTIFICATION_URL: http://notification-service:8085
+---
+# Секреты для учебного стенда. В рабочей среде они создаются отдельно
+# (kubectl create secret или внешнее хранилище секретов) и в репозиторий не попадают.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: tms-secrets
+  namespace: gruzline
+type: Opaque
+stringData:
+  GATEWAY_SECRET: k8s-gateway-secret
+  INTERNAL_TOKEN: k8s-internal-token
+  ADMIN_PASSWORD: Demo1234!
+  POSTGRES_PASSWORD: postgres
+  IDENTITY_DB_PASSWORD: identity_pwd
+  ORDER_DB_PASSWORD: order_pwd
+  TRIP_DB_PASSWORD: trip_pwd
+  DOCUMENT_DB_PASSWORD: document_pwd
+  NOTIFICATION_DB_PASSWORD: notification_pwd

@@ -1,0 +1,69 @@
+# Микросервисы в контейнерах. Запускается вместе с инфраструктурой:
+#   docker compose -f docker-compose.yml -f docker-compose.apps.yml up -d --build
+# Используется в GitHub Actions для сквозного тестирования.
+x-service: &service
+  build:
+    context: .
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_started
+  environment: &env
+    DB_HOST: postgres
+    DB_PORT: "5432"
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    IDENTITY_URL: http://identity-service:8081
+    ORDER_URL: http://order-service:8082
+    TRIP_URL: http://trip-service:8083
+    DOCUMENT_URL: http://document-service:8084
+    NOTIFICATION_URL: http://notification-service:8085
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: infra/web/Dockerfile
+    image: gruzline/web:1.0.0
+    environment:
+      GATEWAY_URL: http://gateway:8080
+    depends_on:
+      - gateway
+
+  identity-service:
+    <<: *service
+    build: { context: ., args: { MODULE: identity-service } }
+    image: gruzline/identity-service:1.0.0
+    ports: ["8081:8081"]
+
+  order-service:
+    <<: *service
+    build: { context: ., args: { MODULE: order-service } }
+    image: gruzline/order-service:1.0.0
+    ports: ["8082:8082"]
+
+  trip-service:
+    <<: *service
+    build: { context: ., args: { MODULE: trip-service } }
+    image: gruzline/trip-service:1.0.0
+    ports: ["8083:8083"]
+
+  document-service:
+    <<: *service
+    build: { context: ., args: { MODULE: document-service } }
+    image: gruzline/document-service:1.0.0
+    ports: ["8084:8084"]
+
+  notification-service:
+    <<: *service
+    build: { context: ., args: { MODULE: notification-service } }
+    image: gruzline/notification-service:1.0.0
+    ports: ["8085:8085"]
+
+  gateway:
+    <<: *service
+    build: { context: ., args: { MODULE: gateway } }
+    image: gruzline/gateway:1.0.0
+    ports: ["8080:8080"]

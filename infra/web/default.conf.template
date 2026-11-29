@@ -1,0 +1,17 @@
+# Шаблон конфигурации nginx: при запуске контейнера ${GATEWAY_URL} заменяется значением переменной окружения.
+server {
+    listen 80;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    location /api/ {
+        proxy_pass ${GATEWAY_URL};
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        client_max_body_size 6m;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

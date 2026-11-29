@@ -1,0 +1,6 @@
+# Дополнение только для проверки компенсаций. После проверки Document Service
+# пересоздается без этого файла, чтобы восстановить создание накладных.
+services:
+  document-service:
+    environment:
+      FAIL_WAYBILL_CREATION: "true"
