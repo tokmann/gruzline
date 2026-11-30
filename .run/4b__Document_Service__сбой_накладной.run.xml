@@ -1,0 +1,14 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="4b. Document Service (сбой накладной)" type="Application" factoryName="Application">
+    <envs>
+      <env name="FAIL_WAYBILL_CREATION" value="true" />
+    </envs>
+    <option name="MAIN_CLASS_NAME" value="ru.tms.document.DocumentApplication" />
+    <module name="document-service" />
+    <option name="VM_PARAMETERS" value="-Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

@@ -1,0 +1,11 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Все сервисы" type="CompoundRunConfigurationType">
+    <toRun name="1. Identity Service" type="Application" />
+    <toRun name="2. Order Service" type="Application" />
+    <toRun name="3. Trip Service" type="Application" />
+    <toRun name="4. Document Service" type="Application" />
+    <toRun name="5. Notification Service" type="Application" />
+    <toRun name="6. API Gateway" type="Application" />
+    <method v="2" />
+  </configuration>
+</component>
